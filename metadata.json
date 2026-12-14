@@ -1,0 +1,6 @@
+{
+  "name": "Gastos Leydy",
+  "description": "Aplicación Android para el control y gestión de gastos personales.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

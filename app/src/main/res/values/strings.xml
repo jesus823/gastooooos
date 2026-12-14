@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Gastos Leydy</string>
+    <string name="error_no_connection_title">Sin conexión a internet</string>
+    <string name="error_load_failed_title">No se pudo cargar la página</string>
+    <string name="error_load_failed_subtitle">Verifica tu conexión a internet e intenta nuevamente.</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_reload">Recargar</string>
+    <string name="cd_error_icon">Icono de error de conexión</string>
+    <string name="file_exported_message">Archivo listo: %1$s</string>
+    <string name="file_export_error">No se pudo guardar el archivo.</string>
+    <string name="external_app_unavailable">No hay una aplicación disponible para abrir este enlace.</string>
+    <string name="menu_open">Abrir menú</string>
+    <string name="menu_editar">Editar</string>
+    <string name="menu_reload">Recargar página</string>
+    <string name="editar_title">Editar recordatorios</string>
+    <string name="cd_back">Volver</string>
+    <string name="quincena_05_label">Quincena 05</string>
+    <string name="quincena_20_label">Quincena 20</string>
+    <string name="password_create_title">Crear contraseña para Editar</string>
+    <string name="password_create_subtitle">Configura una contraseña para entrar a Editar. Una vez adentro podrás modificar todo sin volver a pedirla.</string>
+    <string name="password_enter_title">Ingresar a Editar</string>
+    <string name="password_enter_subtitle">Digita la contraseña para abrir la configuración de alarmas y gastos fijos.</string>
+    <string name="password_label">Contraseña</string>
+    <string name="password_confirm_label">Confirmar contraseña</string>
+    <string name="password_mismatch">Las contraseñas no coinciden.</string>
+    <string name="password_empty">Ingresa una contraseña.</string>
+    <string name="password_wrong">Contraseña incorrecta.</string>
+    <string name="action_enter">Ingresar</string>
+    <string name="action_save">Guardar</string>
+    <string name="notification_channel_name">Alarmas de pagos fijos</string>
+    <string name="notification_channel_desc">Recordatorios y alertas agresivas de gastos fijos por quincena</string>
+    <string name="reminders_saved_message">Configuración y alarmas actualizadas.</string>
+</resources>
