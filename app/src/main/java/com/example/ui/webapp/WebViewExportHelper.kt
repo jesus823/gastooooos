@@ -2209,6 +2209,8 @@ class WebViewNativeBridge(
               delBtn.addEventListener('click', function(ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
+                var nombre = (nameInp.value || '').trim() || 'este gasto';
+                if (!window.confirm('¿Seguro quieres eliminar "' + nombre + '"?')) return;
                 stateItems.splice(index, 1);
                 persistAdicionalesForMonth(monthKey, stateItems, true);
                 renderAdicionalesCardContents(card, monthKey, stateItems, false);
@@ -2223,6 +2225,16 @@ class WebViewNativeBridge(
             });
 
             card.appendChild(listEl);
+
+            if (stateItems.length === 0) {
+              var emptyEl = document.createElement('div');
+              emptyEl.textContent = 'Aún no hay gastos.';
+              emptyEl.style.setProperty('color', '#9DB0B7', 'important');
+              emptyEl.style.setProperty('font-size', '13px', 'important');
+              emptyEl.style.setProperty('padding', '14px 0', 'important');
+              emptyEl.style.setProperty('border-top', '1px solid #3D5059', 'important');
+              card.appendChild(emptyEl);
+            }
 
             var addBtn = document.createElement('button');
             addBtn.type = 'button';
