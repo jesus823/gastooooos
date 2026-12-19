@@ -4,6 +4,10 @@
 
 ---
 
+## Versión 6.3 (`versionCode = 63`) — 2026-12-19
+- **Flechita verde en Ingreso Quincenal:** Se agregó el mismo botón circular verde de confirmación (`.fw .go`) en los campos *Ingreso Quincenal* de Quincena 05 y Quincena 20.
+- **Color único por mes:** La etiqueta del mes junto a cada quincena (`.q-per`) ahora cambia automáticamente de color de fondo según el mes (manteniendo **Diciembre** en amarillo `#E4DB35`, y asignando colores distintos con buen contraste a Enero–Noviembre).
+
 ## Versión 6.2 (`versionCode = 62`) — 2026-12-19
 - **Sin destello del formulario de login:** Si ya existe una sesión guardada de Supabase en el dispositivo, la caja de *Correo*, *Contraseña*, *Entrar* y *Modo local (sin sesión)* se oculta desde el arranque (`#authBox:not(.in)`) para evitar el parpadeo al abrir la app. Si no hay sesión o se cierra sesión, el formulario vuelve a mostrarse automáticamente.
 

@@ -460,6 +460,7 @@ class WebViewNativeBridge(
           if (window.__patchWebAppHooks) window.__patchWebAppHooks();
           if (window.__attachAndroidModalObserver) window.__attachAndroidModalObserver();
           if (window.__enhanceUncheckedValorContrast) window.__enhanceUncheckedValorContrast();
+          if (window.__enhanceIngresoAndMonthBadge) window.__enhanceIngresoAndMonthBadge();
           if (window.__injectOrUpdateAppVersionBadge) window.__injectOrUpdateAppVersionBadge();
           if (window.__injectOrUpdateLiveDateBadge) window.__injectOrUpdateLiveDateBadge();
           if (window.__injectOrUpdateGastosAdicionales) window.__injectOrUpdateGastosAdicionales();
@@ -2052,6 +2053,18 @@ class WebViewNativeBridge(
             '}' +
             '[data-android-adicionales-card="true"] .fw:focus-within input {' +
             '  padding-right: 32px !important;' +
+            '}' +
+            '#grid .inc .fw {' +
+            '  flex: 0 1 150px !important;' +
+            '  max-width: 150px !important;' +
+            '  width: 100% !important;' +
+            '}' +
+            '#grid .inc .fw input[data-inc] {' +
+            '  width: 100% !important;' +
+            '  max-width: 150px !important;' +
+            '}' +
+            '#grid .inc .fw:focus-within input[data-inc] {' +
+            '  padding-right: 32px !important;' +
             '}';
           (document.head || document.documentElement).appendChild(st);
         }
@@ -2603,6 +2616,85 @@ class WebViewNativeBridge(
         }
         window.__syncAuthBoxVisibility = syncAuthBoxVisibility;
 
+        var MONTH_BADGE_COLORS = {
+          1:  { bg: '#38BDF8', fg: '#0B1520' }, // Enero - Celeste
+          2:  { bg: '#F472B6', fg: '#1F0A18' }, // Febrero - Rosado
+          3:  { bg: '#4ADE80', fg: '#072112' }, // Marzo - Verde menta
+          4:  { bg: '#FB923C', fg: '#221004' }, // Abril - Naranja
+          5:  { bg: '#A78BFA', fg: '#160D29' }, // Mayo - Lila
+          6:  { bg: '#2DD4BF', fg: '#06201D' }, // Junio - Turquesa
+          7:  { bg: '#F87171', fg: '#240909' }, // Julio - Coral
+          8:  { bg: '#FBBF24', fg: '#211703' }, // Agosto - Ámbar
+          9:  { bg: '#A3E635', fg: '#131F04' }, // Septiembre - Lima
+          10: { bg: '#E879F9', fg: '#200824' }, // Octubre - Fucsia
+          11: { bg: '#60A5FA', fg: '#081629' }, // Noviembre - Azul
+          12: { bg: '#E4DB35', fg: '#0E110F' }  // Diciembre - Amarillo
+        };
+
+        function parseSpanishMonthFromText(text) {
+          if (!text) return 0;
+          var regex = /\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/i;
+          var m = regex.exec(String(text));
+          if (!m) return 0;
+          return SPANISH_MONTHS[m[1].toLowerCase()] || 0;
+        }
+
+        function enhanceIngresoAndMonthBadge() {
+          if (!document.body) return;
+          ensureAdicionalesStyles();
+          modalRewriteLock = true;
+          try {
+            var incInputs = document.querySelectorAll('#grid .inc input[data-inc]');
+            for (var i = 0; i < incInputs.length; i++) {
+              var inp = incInputs[i];
+              if (!inp || !inp.parentElement) continue;
+              if (inp.parentElement.classList && inp.parentElement.classList.contains('fw')) continue;
+              var wrap = document.createElement('div');
+              wrap.className = 'fw';
+              var goBtn = document.createElement('button');
+              goBtn.type = 'button';
+              goBtn.className = 'go';
+              goBtn.setAttribute('aria-label', 'Confirmar');
+              var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              svg.setAttribute('viewBox', '0 0 24 24');
+              svg.setAttribute('aria-hidden', 'true');
+              var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              path.setAttribute('d', 'M2 21l21-9L2 3v7l15 2-15 2z');
+              svg.appendChild(path);
+              goBtn.appendChild(svg);
+              inp.parentElement.insertBefore(wrap, inp);
+              wrap.appendChild(inp);
+              wrap.appendChild(goBtn);
+            }
+
+            var badges = document.querySelectorAll('#grid .q h2 .q-per');
+            var fallbackMonth = 0;
+            for (var b = 0; b < badges.length; b++) {
+              var badge = badges[b];
+              var monthNum = parseSpanishMonthFromText(badge.textContent || '');
+              if (!monthNum) {
+                if (!fallbackMonth) {
+                  var detected = detectSelectedMonthYear();
+                  fallbackMonth = detected ? detected.month : 0;
+                }
+                monthNum = fallbackMonth;
+              }
+              var palette = MONTH_BADGE_COLORS[monthNum];
+              if (!palette) continue;
+              var keyStr = String(monthNum);
+              if (badge.getAttribute('data-month-color-key') !== keyStr) {
+                badge.setAttribute('data-month-color-key', keyStr);
+                badge.style.setProperty('background', palette.bg, 'important');
+                badge.style.setProperty('background-color', palette.bg, 'important');
+                badge.style.setProperty('color', palette.fg, 'important');
+              }
+            }
+          } finally {
+            modalRewriteLock = false;
+          }
+        }
+        window.__enhanceIngresoAndMonthBadge = enhanceIngresoAndMonthBadge;
+
         function attachModalObserver() {
           if (window.__androidModalObserverAttached || !window.MutationObserver || !document.body) return;
           window.__androidModalObserverAttached = true;
@@ -2626,6 +2718,7 @@ class WebViewNativeBridge(
             patchWebAppHooks();
             injectEditarIntoWebMenu();
             enhanceUncheckedValueContrast();
+            enhanceIngresoAndMonthBadge();
             injectOrUpdateAppVersionBadge();
             injectOrUpdateLiveDateBadge();
             injectOrUpdateGastosAdicionales(false, false);
@@ -3365,6 +3458,7 @@ class WebViewNativeBridge(
         attachModalObserver();
         injectEditarIntoWebMenu();
         enhanceUncheckedValueContrast();
+        enhanceIngresoAndMonthBadge();
         injectOrUpdateAppVersionBadge();
         injectOrUpdateLiveDateBadge();
         injectOrUpdateGastosAdicionales(true, false);
@@ -3381,6 +3475,7 @@ class WebViewNativeBridge(
           }
           syncAuthBoxVisibility();
           patchWebAppHooks();
+          enhanceIngresoAndMonthBadge();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
@@ -3391,6 +3486,7 @@ class WebViewNativeBridge(
         window.addEventListener('focus', function() {
           syncAuthBoxVisibility();
           patchWebAppHooks();
+          enhanceIngresoAndMonthBadge();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
@@ -3398,6 +3494,7 @@ class WebViewNativeBridge(
         setInterval(function() {
           syncAuthBoxVisibility();
           patchWebAppHooks();
+          enhanceIngresoAndMonthBadge();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
@@ -3406,6 +3503,9 @@ class WebViewNativeBridge(
         setTimeout(syncAuthBoxVisibility, 250);
         setTimeout(syncAuthBoxVisibility, 1000);
         setTimeout(syncAuthBoxVisibility, 2500);
+        setTimeout(enhanceIngresoAndMonthBadge, 250);
+        setTimeout(enhanceIngresoAndMonthBadge, 1000);
+        setTimeout(enhanceIngresoAndMonthBadge, 2500);
         setTimeout(patchWebAppHooks, 250);
         setTimeout(patchWebAppHooks, 900);
         setTimeout(patchWebAppHooks, 2200);
