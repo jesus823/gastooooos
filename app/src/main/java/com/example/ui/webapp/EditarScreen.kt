@@ -122,6 +122,8 @@ import com.example.reminders.ReminderScheduler
 import com.example.reminders.ReminderSettings
 import com.example.reminders.WhatsAppAutoSender
 import com.example.reminders.WhatsAppProvider
+import com.example.updater.AppUpdateUiState
+import com.example.updater.ReleaseInfo
 import com.example.ui.theme.ActiveGreen
 import com.example.ui.theme.AggressiveAlarmCardBg
 import com.example.ui.theme.AggressiveAlarmCardBorder
@@ -384,6 +386,13 @@ fun EditarScreen(
   onUpdatePassword: (String) -> Unit,
   onSaveAndReschedule: () -> Unit,
   onShowMessage: (String) -> Unit,
+  appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+  onCheckAppUpdate: () -> Unit = {},
+  onDownloadAppUpdate: (ReleaseInfo) -> Unit = {},
+  onCancelAppUpdateDownload: () -> Unit = {},
+  onAllowUnknownSources: () -> Unit = {},
+  onInstallAppUpdate: () -> Unit = {},
+  onRefreshUnknownSourcesPermission: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -422,6 +431,7 @@ fun EditarScreen(
           }
         notificationsEnabled = ReminderScheduler.areNotificationsEnabled(context)
         canUseExactAlarms = ReminderScheduler.canUseExactAlarms(context)
+        onRefreshUnknownSourcesPermission()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -887,6 +897,17 @@ fun EditarScreen(
             }
           }
         }
+      }
+
+      item {
+        AppUpdateCard(
+          updateState = appUpdateState,
+          onCheckUpdate = onCheckAppUpdate,
+          onDownloadUpdate = onDownloadAppUpdate,
+          onCancelDownload = onCancelAppUpdateDownload,
+          onAllowUnknownSources = onAllowUnknownSources,
+          onInstallUpdate = onInstallAppUpdate,
+        )
       }
 
       item {

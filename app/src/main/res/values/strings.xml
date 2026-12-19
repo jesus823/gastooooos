@@ -32,4 +32,21 @@
     <string name="notification_channel_name">Alarmas de pagos fijos</string>
     <string name="notification_channel_desc">Recordatorios y alertas agresivas de gastos fijos por quincena</string>
     <string name="reminders_saved_message">Configuración y alarmas actualizadas.</string>
+    <string name="updates_card_title">Actualizaciones de la app</string>
+    <string name="updates_current_version">Versión instalada: %1$s (%2$d)</string>
+    <string name="updates_check_button">Buscar actualización</string>
+    <string name="updates_checking">Buscando actualización…</string>
+    <string name="updates_up_to_date">Tienes la última versión instalada (%1$s).</string>
+    <string name="updates_available_title">Nueva versión disponible: %1$s</string>
+    <string name="updates_download_button">Descargar actualización</string>
+    <string name="updates_downloading">Descargando actualización…</string>
+    <string name="updates_cancel_button">Cancelar</string>
+    <string name="updates_ready_title">Actualización lista: %1$s</string>
+    <string name="updates_install_button">Instalar ahora</string>
+    <string name="updates_unknown_sources_notice">Activa el permiso para instalar apps desconocidas desde Gastos Leydy y luego instala la actualización encima de la app actual sin perder tus datos.</string>
+    <string name="updates_allow_install_button">Permitir instalación</string>
+    <string name="updates_origin_toggle">Ver origen (solo lectura)</string>
+    <string name="updates_origin_repo_label">Repositorio fijo</string>
+    <string name="updates_origin_url_label">Dirección de versiones</string>
+    <string name="updates_install_error">No se pudo abrir el instalador del sistema.</string>
 </resources>

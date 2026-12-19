@@ -2,7 +2,9 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.ui.webapp.WebViewNativeBridge
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,5 +19,14 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
     assertEquals("Gastos Leydy", appName)
+  }
+
+  @Test
+  fun `polyfill injects active BuildConfig version badge`() {
+    assertEquals("6.1", BuildConfig.VERSION_NAME)
+    val js = WebViewNativeBridge.PRINT_POLYFILL_JS
+    assertTrue(js.contains("window.__androidAppVersion = '6.1';"))
+    assertTrue(js.contains("data-android-app-version"))
+    assertTrue(js.contains("goBtn.className = 'go'"))
   }
 }

@@ -10,6 +10,7 @@ import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
 import android.webkit.WebView
 import androidx.core.content.FileProvider
+import com.example.BuildConfig
 import com.example.R
 import com.example.reminders.QuincenaType
 import com.example.reminders.SupabaseSession
@@ -408,7 +409,8 @@ class WebViewNativeBridge(
       """
 
     val PRINT_POLYFILL_JS: String by lazy {
-      "$PRINT_POLYFILL_PART1_JS\n$PRINT_POLYFILL_PART2_JS\n$PRINT_POLYFILL_PART3_JS"
+      val safeVer = BuildConfig.VERSION_NAME.replace("\\", "\\\\").replace("'", "\\'")
+      "window.__androidAppVersion = '$safeVer';\n$PRINT_POLYFILL_PART1_JS\n$PRINT_POLYFILL_PART2_JS\n$PRINT_POLYFILL_PART3_JS"
     }
 
     private const val PRINT_POLYFILL_PART1_JS =
@@ -418,6 +420,7 @@ class WebViewNativeBridge(
           if (window.__patchWebAppHooks) window.__patchWebAppHooks();
           if (window.__attachAndroidModalObserver) window.__attachAndroidModalObserver();
           if (window.__enhanceUncheckedValorContrast) window.__enhanceUncheckedValorContrast();
+          if (window.__injectOrUpdateAppVersionBadge) window.__injectOrUpdateAppVersionBadge();
           if (window.__injectOrUpdateLiveDateBadge) window.__injectOrUpdateLiveDateBadge();
           if (window.__injectOrUpdateGastosAdicionales) window.__injectOrUpdateGastosAdicionales();
           if (window.__emitSupabaseSession) window.__emitSupabaseSession(false);
@@ -866,7 +869,7 @@ class WebViewNativeBridge(
         }
 
         function isInsideAdicionales(el) {
-          return Boolean(el && el.closest && el.closest('[data-android-adicionales-card="true"]'));
+          return Boolean(el && el.closest && el.closest('[data-android-adicionales-card="true"], #adic'));
         }
 
         function getAllVisibleInputs() {
@@ -1789,6 +1792,7 @@ class WebViewNativeBridge(
           for (var j = 0; j < candidates.length; j++) {
             var el = candidates[j];
             if (!el || (el.children && el.children.length > 0)) continue;
+            if (el.getAttribute && el.getAttribute('data-adic-msg') === '1') continue;
             var txt = (el.textContent || '').trim();
             if (txt.length < 10 || txt.length > 150) continue;
             if (/debes|falta|ingresa|digita|completa/i.test(txt) &&
@@ -1914,6 +1918,40 @@ class WebViewNativeBridge(
           }
         }
 
+        function showPageDialog(text, isAviso, onAccept) {
+          var dlg = document.getElementById('dlg');
+          var txtEl = document.getElementById('dlgTxt');
+          if (!dlg || !txtEl || typeof dlg.showModal !== 'function') {
+            if (isAviso) {
+              window.alert(text);
+            } else if (window.confirm(text) && onAccept) {
+              onAccept();
+            }
+            return;
+          }
+          if (dlg.open) {
+            try { dlg.close(''); } catch (e) {}
+          }
+          var noBtn = dlg.querySelector('button[value="no"]');
+          var siBtn = dlg.querySelector('button[value="si"]');
+          if (noBtn) noBtn.textContent = 'Cancelar';
+          if (siBtn) siBtn.textContent = 'Aceptar';
+          txtEl.setAttribute('data-adic-msg', '1');
+          txtEl.textContent = text;
+          dlg.returnValue = '';
+          dlg.classList.remove('aviso', 'dlg-val', 'dlg-falta', 'dlg-fijar', 'dlg-mark', 'dlg-gastos');
+          if (isAviso) {
+            dlg.classList.add('aviso');
+          }
+          dlg.onclose = function() {
+            dlg.onclose = null;
+            dlg.classList.remove('aviso', 'dlg-val', 'dlg-falta', 'dlg-fijar', 'dlg-mark', 'dlg-gastos');
+            txtEl.removeAttribute('data-adic-msg');
+            if (!isAviso && dlg.returnValue === 'si' && onAccept) onAccept();
+          };
+          dlg.showModal();
+        }
+
         function formatValorColombian(raw) {
           var s = String(raw == null ? '' : raw).trim();
           if (!s) return '';
@@ -1929,6 +1967,7 @@ class WebViewNativeBridge(
           var st = document.createElement('style');
           st.id = 'android-adicionales-styles';
           st.textContent =
+            '#adic { display: none !important; }' +
             '[data-android-adicionales-card="true"] input::placeholder {' +
             '  color: #9D174D !important;' +
             '  -webkit-text-fill-color: #9D174D !important;' +
@@ -1936,9 +1975,43 @@ class WebViewNativeBridge(
             '  font-weight: 500 !important;' +
             '}' +
             '[data-android-adicionales-card="true"] [data-adic-paid="true"] input::placeholder {' +
-            '  color: #0369A1 !important;' +
-            '  -webkit-text-fill-color: #0369A1 !important;' +
-            '  opacity: 0.65 !important;' +
+            '  color: #7A878D !important;' +
+            '  -webkit-text-fill-color: #7A878D !important;' +
+            '  opacity: 0.85 !important;' +
+            '}' +
+            '[data-android-adicionales-card="true"] .fw {' +
+            '  position: relative !important;' +
+            '  min-width: 0 !important;' +
+            '}' +
+            '[data-android-adicionales-card="true"] .fw .go {' +
+            '  display: none !important;' +
+            '  position: absolute !important;' +
+            '  right: 3px !important;' +
+            '  top: 50% !important;' +
+            '  transform: translateY(-50%) !important;' +
+            '  width: 24px !important;' +
+            '  height: 24px !important;' +
+            '  padding: 0 !important;' +
+            '  margin: 0 !important;' +
+            '  border: 0 !important;' +
+            '  border-radius: 50% !important;' +
+            '  background: #25d366 !important;' +
+            '  align-items: center !important;' +
+            '  justify-content: center !important;' +
+            '  cursor: pointer !important;' +
+            '}' +
+            '[data-android-adicionales-card="true"] .fw .go svg {' +
+            '  width: 14px !important;' +
+            '  height: 14px !important;' +
+            '  fill: #ffffff !important;' +
+            '  margin-left: 1px !important;' +
+            '  display: block !important;' +
+            '}' +
+            '[data-android-adicionales-card="true"] .fw:focus-within .go {' +
+            '  display: flex !important;' +
+            '}' +
+            '[data-android-adicionales-card="true"] .fw:focus-within input {' +
+            '  padding-right: 32px !important;' +
             '}';
           (document.head || document.documentElement).appendChild(st);
         }
@@ -1962,10 +2035,11 @@ class WebViewNativeBridge(
                 return {
                   rowBg: bg,
                   rowBgImage: (rowStyle.backgroundImage && rowStyle.backgroundImage !== 'none') ? rowStyle.backgroundImage : 'none',
-                  rowBorderColor: (rowStyle.borderColor && rowStyle.borderColor !== 'rgba(0, 0, 0, 0)') ? rowStyle.borderColor : '#38BDF8',
-                  inputBg: (inpStyle && inpStyle.backgroundColor && inpStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? inpStyle.backgroundColor : '#EFF6FF',
-                  inputBorderColor: (inpStyle && inpStyle.borderColor && inpStyle.borderColor !== 'rgba(0, 0, 0, 0)') ? inpStyle.borderColor : '#60A5FA',
-                  inputColor: (inpStyle && inpStyle.color) ? inpStyle.color : '#1E3A8A'
+                  rowBorderColor: (rowStyle.borderColor && rowStyle.borderColor !== 'rgba(0, 0, 0, 0)') ? rowStyle.borderColor : '#b8c4c8',
+                  inputBg: (inpStyle && inpStyle.backgroundColor && inpStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? inpStyle.backgroundColor : '#C9FBFF',
+                  inputBgImage: (inpStyle && inpStyle.backgroundImage && inpStyle.backgroundImage !== 'none') ? inpStyle.backgroundImage : 'none',
+                  inputBorderColor: (inpStyle && inpStyle.borderColor && inpStyle.borderColor !== 'rgba(0, 0, 0, 0)') ? inpStyle.borderColor : '#1f8a4c',
+                  inputColor: (inpStyle && inpStyle.color) ? inpStyle.color : '#0b5d2a'
                 };
               }
               row = row.parentElement;
@@ -1973,12 +2047,13 @@ class WebViewNativeBridge(
             }
           }
           return {
-            rowBg: '#DBEAFE',
-            rowBgImage: 'linear-gradient(135deg, #DBEAFE, #BFDBFE)',
-            rowBorderColor: '#3B82F6',
-            inputBg: '#EFF6FF',
-            inputBorderColor: '#60A5FA',
-            inputColor: '#1E3A8A'
+            rowBg: '#C9FBFF',
+            rowBgImage: 'none',
+            rowBorderColor: '#b8c4c8',
+            inputBg: '#C9FBFF',
+            inputBgImage: 'repeating-linear-gradient(to right, #7a878d 0 3px, transparent 3px 6px) center / calc(100% - 16px) 1px no-repeat',
+            inputBorderColor: '#1f8a4c',
+            inputColor: '#0b5d2a'
           };
         }
 
@@ -1988,16 +2063,21 @@ class WebViewNativeBridge(
             rowEl.setAttribute('data-adic-paid', 'true');
             rowEl.style.setProperty('background', theme.rowBgImage !== 'none' ? theme.rowBgImage : theme.rowBg, 'important');
             rowEl.style.setProperty('background-color', theme.rowBg, 'important');
-            rowEl.style.setProperty('border', '1.5px solid ' + theme.rowBorderColor, 'important');
+            rowEl.style.setProperty('border', '1px solid ' + theme.rowBorderColor, 'important');
             cbEl.style.setProperty('accent-color', '#2563EB', 'important');
             [nameInp, valInp].forEach(function(inp) {
               inp.style.setProperty('background-color', theme.inputBg, 'important');
-              inp.style.setProperty('border', '1px solid ' + theme.inputBorderColor, 'important');
+              if (theme.inputBgImage && theme.inputBgImage !== 'none') {
+                inp.style.setProperty('background-image', theme.inputBgImage, 'important');
+              } else {
+                inp.style.removeProperty('background-image');
+              }
+              inp.style.setProperty('border', '2px solid ' + theme.inputBorderColor, 'important');
               inp.style.setProperty('color', theme.inputColor, 'important');
               inp.style.setProperty('-webkit-text-fill-color', theme.inputColor, 'important');
               inp.style.setProperty('text-decoration', 'line-through', 'important');
-              inp.style.setProperty('font-weight', '600', 'important');
-              inp.style.setProperty('opacity', '0.9', 'important');
+              inp.style.setProperty('font-weight', '800', 'important');
+              inp.style.setProperty('opacity', '1', 'important');
             });
           } else {
             rowEl.removeAttribute('data-adic-paid');
@@ -2006,6 +2086,7 @@ class WebViewNativeBridge(
             rowEl.style.setProperty('border', '1.5px solid #EC4899', 'important');
             cbEl.style.setProperty('accent-color', '#DB2777', 'important');
             [nameInp, valInp].forEach(function(inp) {
+              inp.style.removeProperty('background-image');
               inp.style.setProperty('background-color', '#FFF1F7', 'important');
               inp.style.setProperty('border', '1px solid #F472B6', 'important');
               inp.style.setProperty('color', '#111827', 'important');
@@ -2068,34 +2149,28 @@ class WebViewNativeBridge(
           try {
             card.innerHTML = '';
 
-            var header = document.createElement('div');
-            header.style.setProperty('display', 'flex', 'important');
-            header.style.setProperty('align-items', 'center', 'important');
-            header.style.setProperty('justify-content', 'space-between', 'important');
-            header.style.setProperty('margin-bottom', stateItems.length > 0 ? '10px' : '12px', 'important');
-
-            var title = document.createElement('div');
+            var title = document.createElement('h2');
             title.textContent = 'Gastos Adicionales';
             title.style.setProperty('color', '#FFFFFF', 'important');
             title.style.setProperty('font-size', '18px', 'important');
             title.style.setProperty('font-weight', '800', 'important');
-            title.style.setProperty('letter-spacing', '0.2px', 'important');
-            header.appendChild(title);
-            card.appendChild(header);
+            title.style.setProperty('margin', '0 0 4px 0', 'important');
+            card.appendChild(title);
 
             var listEl = document.createElement('div');
             listEl.style.setProperty('display', stateItems.length > 0 ? 'flex' : 'none', 'important');
             listEl.style.setProperty('flex-direction', 'column', 'important');
-            listEl.style.setProperty('gap', '8px', 'important');
+            listEl.style.setProperty('gap', '4px', 'important');
 
             var lastGastoInput = null;
 
-            stateItems.forEach(function(item, index) {
+            stateItems.forEach(function(item) {
               var rowEl = document.createElement('div');
-              rowEl.style.setProperty('display', 'flex', 'important');
+              rowEl.style.setProperty('display', 'grid', 'important');
+              rowEl.style.setProperty('grid-template-columns', 'auto minmax(0, 1fr) 32px', 'important');
               rowEl.style.setProperty('align-items', 'center', 'important');
               rowEl.style.setProperty('gap', '6px', 'important');
-              rowEl.style.setProperty('padding', '6px 8px', 'important');
+              rowEl.style.setProperty('padding', '2px 6px', 'important');
               rowEl.style.setProperty('border-radius', '10px', 'important');
               rowEl.style.setProperty('box-sizing', 'border-box', 'important');
               rowEl.style.setProperty('width', '100%', 'important');
@@ -2103,21 +2178,33 @@ class WebViewNativeBridge(
               var cbEl = document.createElement('input');
               cbEl.type = 'checkbox';
               cbEl.checked = Boolean(item.isPaid);
-              cbEl.style.setProperty('width', '20px', 'important');
-              cbEl.style.setProperty('height', '20px', 'important');
-              cbEl.style.setProperty('margin', '0 2px 0 0', 'important');
-              cbEl.style.setProperty('flex-shrink', '0', 'important');
+              cbEl.setAttribute('aria-label', 'Pagado');
+              cbEl.style.setProperty('width', '18px', 'important');
+              cbEl.style.setProperty('height', '18px', 'important');
+              cbEl.style.setProperty('margin', '0', 'important');
               cbEl.style.setProperty('cursor', 'pointer', 'important');
+
+              var fieldsEl = document.createElement('div');
+              fieldsEl.style.setProperty('display', 'grid', 'important');
+              fieldsEl.style.setProperty('grid-template-columns', 'minmax(0, 1.6fr) minmax(0, 1fr)', 'important');
+              fieldsEl.style.setProperty('gap', '6px', 'important');
+              fieldsEl.style.setProperty('min-width', '0', 'important');
 
               var nameInp = document.createElement('input');
               nameInp.type = 'text';
               nameInp.placeholder = 'Gasto';
               nameInp.value = item.name || '';
-              nameInp.style.setProperty('flex', '1.25', 'important');
+              nameInp.style.setProperty('width', '100%', 'important');
               nameInp.style.setProperty('min-width', '0', 'important');
-              nameInp.style.setProperty('padding', '7px 9px', 'important');
+              nameInp.style.setProperty('padding-top', '2px', 'important');
+              nameInp.style.setProperty('padding-bottom', '2px', 'important');
+              nameInp.style.setProperty('padding-left', '10px', 'important');
+              nameInp.style.setProperty('padding-right', '10px');
               nameInp.style.setProperty('border-radius', '8px', 'important');
-              nameInp.style.setProperty('font-size', '14px', 'important');
+              nameInp.style.setProperty('font-size', '13px', 'important');
+              nameInp.style.setProperty('font-family', 'inherit', 'important');
+              nameInp.style.setProperty('line-height', '1.4', 'important');
+              nameInp.style.setProperty('margin', '0', 'important');
               nameInp.style.setProperty('box-sizing', 'border-box', 'important');
               nameInp.style.setProperty('outline', 'none', 'important');
 
@@ -2126,31 +2213,70 @@ class WebViewNativeBridge(
               valInp.inputMode = 'numeric';
               valInp.placeholder = 'Valor';
               valInp.value = item.valueText || '';
-              valInp.style.setProperty('flex', '0.95', 'important');
+              valInp.style.setProperty('width', '100%', 'important');
               valInp.style.setProperty('min-width', '0', 'important');
-              valInp.style.setProperty('padding', '7px 9px', 'important');
+              valInp.style.setProperty('padding-top', '2px', 'important');
+              valInp.style.setProperty('padding-bottom', '2px', 'important');
+              valInp.style.setProperty('padding-left', '10px', 'important');
+              valInp.style.setProperty('padding-right', '10px');
               valInp.style.setProperty('border-radius', '8px', 'important');
-              valInp.style.setProperty('font-size', '14px', 'important');
+              valInp.style.setProperty('font-size', '13px', 'important');
+              valInp.style.setProperty('font-family', 'inherit', 'important');
+              valInp.style.setProperty('line-height', '1.4', 'important');
+              valInp.style.setProperty('margin', '0', 'important');
               valInp.style.setProperty('box-sizing', 'border-box', 'important');
               valInp.style.setProperty('outline', 'none', 'important');
 
+              function wrapAdicInputWithGo(inp) {
+                var wrap = document.createElement('div');
+                wrap.className = 'fw';
+                var goBtn = document.createElement('button');
+                goBtn.type = 'button';
+                goBtn.className = 'go';
+                goBtn.setAttribute('aria-label', 'Confirmar');
+                var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('aria-hidden', 'true');
+                var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', 'M2 21l21-9L2 3v7l15 2-15 2z');
+                svg.appendChild(path);
+                goBtn.appendChild(svg);
+                goBtn.addEventListener('mousedown', function(ev) {
+                  ev.preventDefault();
+                });
+                goBtn.addEventListener('click', function(ev) {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  inp.blur();
+                });
+                inp.addEventListener('keydown', function(ev) {
+                  if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    inp.blur();
+                  }
+                });
+                wrap.appendChild(inp);
+                wrap.appendChild(goBtn);
+                return wrap;
+              }
+
               var delBtn = document.createElement('button');
               delBtn.type = 'button';
-              delBtn.textContent = '×';
-              delBtn.setAttribute('aria-label', 'Eliminar gasto adicional');
+              delBtn.textContent = '✕';
+              delBtn.setAttribute('aria-label', 'Eliminar');
               delBtn.style.setProperty('width', '32px', 'important');
-              delBtn.style.setProperty('height', '32px', 'important');
+              delBtn.style.setProperty('padding', '3px 0', 'important');
               delBtn.style.setProperty('border-radius', '8px', 'important');
-              delBtn.style.setProperty('border', 'none', 'important');
+              delBtn.style.setProperty('border', '1px solid #EF4444', 'important');
               delBtn.style.setProperty('background', '#EF4444', 'important');
               delBtn.style.setProperty('color', '#FFFFFF', 'important');
-              delBtn.style.setProperty('font-size', '18px', 'important');
+              delBtn.style.setProperty('font-size', '13px', 'important');
+              delBtn.style.setProperty('font-family', 'inherit', 'important');
               delBtn.style.setProperty('font-weight', '800', 'important');
-              delBtn.style.setProperty('line-height', '1', 'important');
+              delBtn.style.setProperty('line-height', '1.4', 'important');
               delBtn.style.setProperty('display', 'inline-flex', 'important');
               delBtn.style.setProperty('align-items', 'center', 'important');
               delBtn.style.setProperty('justify-content', 'center', 'important');
-              delBtn.style.setProperty('flex-shrink', '0', 'important');
               delBtn.style.setProperty('cursor', 'pointer', 'important');
 
               applyRowVisualState(rowEl, cbEl, nameInp, valInp, item.isPaid);
@@ -2164,11 +2290,11 @@ class WebViewNativeBridge(
                   item.isPaid = false;
                   applyRowVisualState(rowEl, cbEl, nameInp, valInp, false);
                   if (!hasGasto && !hasValor) {
-                    window.alert('Debes digitar el gasto y el valor.');
+                    showPageDialog('Debes digitar el gasto y el valor.', true, null);
                   } else if (!hasGasto) {
-                    window.alert('Debes digitar el gasto.');
+                    showPageDialog('Debes digitar el gasto.', true, null);
                   } else {
-                    window.alert('Debes digitar el valor.');
+                    showPageDialog('Debes digitar el valor.', true, null);
                   }
                   return;
                 }
@@ -2210,15 +2336,20 @@ class WebViewNativeBridge(
                 ev.preventDefault();
                 ev.stopPropagation();
                 var nombre = (nameInp.value || '').trim() || 'este gasto';
-                if (!window.confirm('¿Seguro quieres eliminar "' + nombre + '"?')) return;
-                stateItems.splice(index, 1);
-                persistAdicionalesForMonth(monthKey, stateItems, true);
-                renderAdicionalesCardContents(card, monthKey, stateItems, false);
+                showPageDialog('¿Seguro quieres eliminar "' + nombre + '"?', false, function() {
+                  var pos = stateItems.indexOf(item);
+                  if (pos === -1) return;
+                  stateItems.splice(pos, 1);
+                  persistAdicionalesForMonth(monthKey, stateItems, true);
+                  var activeCard = document.querySelector('[data-android-adicionales-card="true"]') || card;
+                  renderAdicionalesCardContents(activeCard, monthKey, stateItems, false);
+                });
               });
 
+              fieldsEl.appendChild(wrapAdicInputWithGo(nameInp));
+              fieldsEl.appendChild(wrapAdicInputWithGo(valInp));
               rowEl.appendChild(cbEl);
-              rowEl.appendChild(nameInp);
-              rowEl.appendChild(valInp);
+              rowEl.appendChild(fieldsEl);
               rowEl.appendChild(delBtn);
               listEl.appendChild(rowEl);
               lastGastoInput = nameInp;
@@ -2231,10 +2362,17 @@ class WebViewNativeBridge(
               emptyEl.textContent = 'Aún no hay gastos.';
               emptyEl.style.setProperty('color', '#9DB0B7', 'important');
               emptyEl.style.setProperty('font-size', '13px', 'important');
-              emptyEl.style.setProperty('padding', '14px 0', 'important');
+              emptyEl.style.setProperty('padding', '6px 0 4px 0', 'important');
               emptyEl.style.setProperty('border-top', '1px solid #3D5059', 'important');
               card.appendChild(emptyEl);
             }
+
+            var addWrap = document.createElement('div');
+            addWrap.style.setProperty('display', 'grid', 'important');
+            addWrap.style.setProperty('gap', '6px', 'important');
+            addWrap.style.setProperty('margin-top', stateItems.length > 0 ? '8px' : '4px', 'important');
+            addWrap.style.setProperty('padding-top', '0', 'important');
+            addWrap.style.setProperty('border-top', '0', 'important');
 
             var addBtn = document.createElement('button');
             addBtn.type = 'button';
@@ -2242,16 +2380,16 @@ class WebViewNativeBridge(
             addBtn.style.setProperty('display', 'block', 'important');
             addBtn.style.setProperty('width', '100%', 'important');
             addBtn.style.setProperty('box-sizing', 'border-box', 'important');
-            addBtn.style.setProperty('margin-top', stateItems.length > 0 ? '10px' : '0px', 'important');
-            addBtn.style.setProperty('padding', '11px 14px', 'important');
-            addBtn.style.setProperty('border-radius', '10px', 'important');
+            addBtn.style.setProperty('padding', '6px 10px', 'important');
+            addBtn.style.setProperty('border-radius', '8px', 'important');
+            addBtn.style.setProperty('line-height', '1.4', 'important');
             addBtn.style.setProperty('border', '1.5px solid #FED7AA', 'important');
             addBtn.style.setProperty('background', 'linear-gradient(135deg, #FF6B00, #F59E0B)', 'important');
             addBtn.style.setProperty('background-color', '#F97316', 'important');
             addBtn.style.setProperty('color', '#FFFFFF', 'important');
-            addBtn.style.setProperty('font-size', '15px', 'important');
+            addBtn.style.setProperty('font-size', '13px', 'important');
+            addBtn.style.setProperty('font-family', 'inherit', 'important');
             addBtn.style.setProperty('font-weight', '800', 'important');
-            addBtn.style.setProperty('letter-spacing', '0.2px', 'important');
             addBtn.style.setProperty('box-shadow', '0 4px 12px rgba(249, 115, 22, 0.35)', 'important');
             addBtn.style.setProperty('cursor', 'pointer', 'important');
 
@@ -2276,7 +2414,8 @@ class WebViewNativeBridge(
               }
             });
 
-            card.appendChild(addBtn);
+            addWrap.appendChild(addBtn);
+            card.appendChild(addWrap);
 
             if (focusNewRow && lastGastoInput) {
               setTimeout(function() {
@@ -2312,14 +2451,16 @@ class WebViewNativeBridge(
               card.style.setProperty('max-width', qStyle.maxWidth, 'important');
             }
             if (isMultiColGrid) {
+              card.style.setProperty('order', '3', 'important');
               card.style.setProperty('grid-column', '1 / -1', 'important');
             } else {
+              card.style.setProperty('order', '0', 'important');
               card.style.removeProperty('grid-column');
             }
             card.style.setProperty('box-sizing', 'border-box', 'important');
             card.style.setProperty('margin', gapVal >= 8 ? '0' : '12px 0', 'important');
-            card.style.setProperty('padding', '14px', 'important');
-            card.style.setProperty('border-radius', (qStyle && qStyle.borderRadius && qStyle.borderRadius !== '0px') ? qStyle.borderRadius : '16px', 'important');
+            card.style.setProperty('padding', (qStyle && qStyle.padding && qStyle.padding !== '0px') ? qStyle.padding : '12px', 'important');
+            card.style.setProperty('border-radius', (qStyle && qStyle.borderRadius && qStyle.borderRadius !== '0px') ? qStyle.borderRadius : '18px', 'important');
             card.style.setProperty('background', 'linear-gradient(145deg, rgba(84, 12, 60, 0.95), rgba(44, 7, 38, 0.97))', 'important');
             card.style.setProperty('background-color', '#4A0A35', 'important');
             card.style.setProperty('border', '2px solid #FB7185', 'important');
@@ -2361,6 +2502,41 @@ class WebViewNativeBridge(
         };
         window.__refreshAdicionalesFromAndroid = refreshAdicionalesFromAndroid;
 
+        function injectOrUpdateAppVersionBadge() {
+          if (!document.body) return;
+          var ver = window.__androidAppVersion ? String(window.__androidAppVersion).trim() : '';
+          if (!ver) return;
+          var label = 'Versión ' + ver;
+          var badge = document.querySelector('[data-android-app-version="true"]');
+          if (badge && document.body.contains(badge) && badge.textContent === label) return;
+          modalRewriteLock = true;
+          try {
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.setAttribute('data-android-app-version', 'true');
+              document.body.appendChild(badge);
+            }
+            badge.style.setProperty('position', 'absolute', 'important');
+            badge.style.setProperty('top', 'calc(env(safe-area-inset-top, 0px) + 2px)', 'important');
+            badge.style.setProperty('left', '8px', 'important');
+            badge.style.setProperty('margin', '0', 'important');
+            badge.style.setProperty('padding', '0', 'important');
+            badge.style.setProperty('font-size', '9px', 'important');
+            badge.style.setProperty('font-weight', '600', 'important');
+            badge.style.setProperty('line-height', '1.1', 'important');
+            badge.style.setProperty('color', 'var(--mut, #9db0b7)', 'important');
+            badge.style.setProperty('white-space', 'nowrap', 'important');
+            badge.style.setProperty('pointer-events', 'none', 'important');
+            badge.style.setProperty('z-index', '5', 'important');
+            if (badge.textContent !== label) {
+              badge.textContent = label;
+            }
+          } finally {
+            modalRewriteLock = false;
+          }
+        }
+        window.__injectOrUpdateAppVersionBadge = injectOrUpdateAppVersionBadge;
+
         function attachModalObserver() {
           if (window.__androidModalObserverAttached || !window.MutationObserver || !document.body) return;
           window.__androidModalObserverAttached = true;
@@ -2383,6 +2559,7 @@ class WebViewNativeBridge(
             patchWebAppHooks();
             injectEditarIntoWebMenu();
             enhanceUncheckedValueContrast();
+            injectOrUpdateAppVersionBadge();
             injectOrUpdateLiveDateBadge();
             injectOrUpdateGastosAdicionales(false, false);
             scheduleSync();
@@ -3120,6 +3297,7 @@ class WebViewNativeBridge(
         attachModalObserver();
         injectEditarIntoWebMenu();
         enhanceUncheckedValueContrast();
+        injectOrUpdateAppVersionBadge();
         injectOrUpdateLiveDateBadge();
         injectOrUpdateGastosAdicionales(true, false);
         restorePendingGridBackupIfNeeded();
@@ -3134,6 +3312,7 @@ class WebViewNativeBridge(
             }
           }
           patchWebAppHooks();
+          injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
         });
@@ -3142,11 +3321,13 @@ class WebViewNativeBridge(
         });
         window.addEventListener('focus', function() {
           patchWebAppHooks();
+          injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
         });
         setInterval(function() {
           patchWebAppHooks();
+          injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
         }, 15000);
@@ -3154,6 +3335,7 @@ class WebViewNativeBridge(
         setTimeout(patchWebAppHooks, 250);
         setTimeout(patchWebAppHooks, 900);
         setTimeout(patchWebAppHooks, 2200);
+        setTimeout(injectOrUpdateAppVersionBadge, 300);
         setTimeout(injectOrUpdateLiveDateBadge, 300);
         setTimeout(injectOrUpdateLiveDateBadge, 1000);
         setTimeout(function() { injectOrUpdateGastosAdicionales(false, false); }, 350);

@@ -538,6 +538,13 @@ fun GastosWebAppScreen(
       onUpdatePassword = { pwd -> viewModel.updateEntryPassword(pwd) },
       onSaveAndReschedule = { viewModel.saveAndReschedule() },
       onShowMessage = { msg -> viewModel.showSnackbar(msg) },
+      appUpdateState = uiState.appUpdateState,
+      onCheckAppUpdate = { viewModel.checkForAppUpdate() },
+      onDownloadAppUpdate = { release -> viewModel.downloadAppUpdate(release) },
+      onCancelAppUpdateDownload = { viewModel.cancelAppUpdateDownload() },
+      onAllowUnknownSources = { viewModel.openUnknownSourcesPermissionSettings() },
+      onInstallAppUpdate = { viewModel.installDownloadedUpdate() },
+      onRefreshUnknownSourcesPermission = { viewModel.refreshUnknownSourcesPermission() },
     )
   }
 

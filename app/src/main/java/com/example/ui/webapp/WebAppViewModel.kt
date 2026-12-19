@@ -18,6 +18,10 @@ import com.example.reminders.SupabaseSyncResult
 import com.example.reminders.WhatsAppAutoSender
 import com.example.reminders.WhatsAppProvider
 import com.example.reminders.WhatsAppSendResult
+import com.example.updater.AppUpdateUiState
+import com.example.updater.CheckUpdateResult
+import com.example.updater.GitHubAppUpdater
+import com.example.updater.ReleaseInfo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +86,7 @@ data class WebAppUiState(
   val isCloudSyncing: Boolean = false,
   val sessionRefreshNonce: Int = 0,
   val adicionalesSyncNonce: Int = 0,
+  val appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
 )
 
 class WebAppViewModel(application: Application) : AndroidViewModel(application) {
@@ -94,6 +99,7 @@ class WebAppViewModel(application: Application) : AndroidViewModel(application) 
   private var settingsBeforeEdit: ReminderSettings? = null
   private val cloudMutex = Mutex()
   private var debouncedPushJob: Job? = null
+  private var updateJob: Job? = null
   private var latestSupabaseSession: SupabaseSession? = null
   private var initialPullCompletedForUserId: String? = null
   private var autoRefreshAttempts: Int = 0
@@ -1015,6 +1021,163 @@ class WebAppViewModel(application: Application) : AndroidViewModel(application) 
     ReminderScheduler.showAlarmNotification(getApplication(), quincena, isTest = true)
   }
 
+  fun checkForAppUpdate() {
+    if (_uiState.value.appUpdateState is AppUpdateUiState.Checking ||
+      _uiState.value.appUpdateState is AppUpdateUiState.Downloading
+    ) {
+      return
+    }
+    updateJob?.cancel()
+    _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Checking) }
+    updateJob =
+      viewModelScope.launch {
+        val result = GitHubAppUpdater.checkForUpdate()
+        val nextState =
+          when (result) {
+            is CheckUpdateResult.UpdateAvailable -> AppUpdateUiState.UpdateAvailable(result.release)
+            is CheckUpdateResult.UpToDate ->
+              AppUpdateUiState.UpToDate(
+                currentVersion = result.currentVersion,
+                latestVersion = result.latestVersion,
+              )
+            is CheckUpdateResult.Error -> AppUpdateUiState.Error(result.message)
+          }
+        _uiState.update { it.copy(appUpdateState = nextState) }
+      }
+  }
+
+  fun downloadAppUpdate(release: ReleaseInfo) {
+    val app = getApplication<Application>()
+    updateJob?.cancel()
+    _uiState.update {
+      it.copy(
+        appUpdateState =
+          AppUpdateUiState.Downloading(
+            release = release,
+            bytesDownloaded = 0L,
+            totalBytes = release.apkSizeBytes,
+          ),
+      )
+    }
+    updateJob =
+      viewModelScope.launch {
+        val downloadResult =
+          GitHubAppUpdater.downloadAndValidateApk(
+            context = app,
+            release = release,
+          ) { downloaded, total ->
+            _uiState.update { state ->
+              if (state.appUpdateState is AppUpdateUiState.Downloading) {
+                state.copy(
+                  appUpdateState =
+                    AppUpdateUiState.Downloading(
+                      release = release,
+                      bytesDownloaded = downloaded,
+                      totalBytes = total,
+                    ),
+                )
+              } else {
+                state
+              }
+            }
+          }
+        downloadResult
+          .onSuccess { apkFile ->
+            val needsPermission = !GitHubAppUpdater.canRequestPackageInstalls(app)
+            _uiState.update {
+              it.copy(
+                appUpdateState =
+                  AppUpdateUiState.ReadyToInstall(
+                    release = release,
+                    apkFile = apkFile,
+                    needsUnknownSourcesPermission = needsPermission,
+                  ),
+              )
+            }
+            if (!needsPermission) {
+              installDownloadedUpdate()
+            }
+          }
+          .onFailure { error ->
+            _uiState.update {
+              it.copy(
+                appUpdateState =
+                  AppUpdateUiState.Error(
+                    error.message?.takeIf { msg -> msg.isNotBlank() }
+                      ?: "No se pudo descargar la actualización.",
+                  ),
+              )
+            }
+          }
+      }
+  }
+
+  fun cancelAppUpdateDownload() {
+    updateJob?.cancel()
+    updateJob = null
+    _uiState.update { state ->
+      val current = state.appUpdateState
+      val next =
+        if (current is AppUpdateUiState.Downloading) {
+          AppUpdateUiState.UpdateAvailable(current.release)
+        } else {
+          AppUpdateUiState.Idle
+        }
+      state.copy(
+        appUpdateState = next,
+        snackbarMessage = "Descarga cancelada.",
+      )
+    }
+  }
+
+  fun refreshUnknownSourcesPermission() {
+    val app = getApplication<Application>()
+    _uiState.update { state ->
+      val current = state.appUpdateState
+      if (current is AppUpdateUiState.ReadyToInstall) {
+        val needsPerm = !GitHubAppUpdater.canRequestPackageInstalls(app)
+        if (needsPerm != current.needsUnknownSourcesPermission) {
+          state.copy(
+            appUpdateState = current.copy(needsUnknownSourcesPermission = needsPerm),
+          )
+        } else {
+          state
+        }
+      } else {
+        state
+      }
+    }
+  }
+
+  fun openUnknownSourcesPermissionSettings() {
+    GitHubAppUpdater.openUnknownSourcesSettings(getApplication())
+  }
+
+  fun installDownloadedUpdate() {
+    val app = getApplication<Application>()
+    val current = _uiState.value.appUpdateState
+    if (current !is AppUpdateUiState.ReadyToInstall) return
+    if (!GitHubAppUpdater.canRequestPackageInstalls(app)) {
+      _uiState.update {
+        it.copy(appUpdateState = current.copy(needsUnknownSourcesPermission = true))
+      }
+      return
+    }
+    if (!current.apkFile.exists()) {
+      _uiState.update {
+        it.copy(
+          appUpdateState = AppUpdateUiState.Error("El archivo descargado ya no existe. Vuelve a descargarlo."),
+        )
+      }
+      return
+    }
+    GitHubAppUpdater.launchApkInstaller(app, current.apkFile).onFailure {
+      _uiState.update {
+        it.copy(snackbarMessage = app.getString(R.string.updates_install_error))
+      }
+    }
+  }
+
   private fun recordEditStart() {
     if (settingsBeforeEdit == null) {
       settingsBeforeEdit = _uiState.value.reminderSettings
@@ -1039,6 +1202,7 @@ class WebAppViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   override fun onCleared() {
+    updateJob?.cancel()
     _uiState.value.activeDialog?.let { pending ->
       when (pending) {
         is JsDialogRequest.Alert -> pending.onCancel()
