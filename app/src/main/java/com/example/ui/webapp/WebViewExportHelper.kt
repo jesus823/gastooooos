@@ -1752,6 +1752,7 @@ class WebViewNativeBridge(
               liClassName = container.className || '';
               container = container.parentElement;
             }
+            if (item.closest && item.closest('.android-menu-q-group')) container = item.closest('#menuPanel') || container;
 
             if (!container || container === document.body || container === document.documentElement) continue;
             if (container.querySelector('[data-android-editar="true"]')) continue;
@@ -2065,6 +2066,58 @@ class WebViewNativeBridge(
             '}' +
             '#grid .inc .fw:focus-within input[data-inc] {' +
             '  padding-right: 32px !important;' +
+            '}' +
+            '#grid .inc input[data-inc]:focus::placeholder {' +
+            '  color: transparent !important;' +
+            '  opacity: 0 !important;' +
+            '}' +
+            '#menuPanel {' +
+            '  width: 242px !important;' +
+            '  padding: 10px !important;' +
+            '}' +
+            '#menuPanel [data-android-editar="true"] {' +
+            '  margin-bottom: 10px !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group {' +
+            '  border-radius: 12px !important;' +
+            '  padding: 9px 9px 8px !important;' +
+            '  margin-top: 10px !important;' +
+            '  box-sizing: border-box !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group:first-child {' +
+            '  margin-top: 0 !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group.android-menu-q-0 {' +
+            '  border: 1.5px dashed #34D399 !important;' +
+            '  background: rgba(52, 211, 153, 0.08) !important;' +
+            '  box-shadow: inset 0 0 12px rgba(52, 211, 153, 0.07) !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group.android-menu-q-1 {' +
+            '  border: 1.5px dashed #FACC15 !important;' +
+            '  background: rgba(250, 204, 21, 0.08) !important;' +
+            '  box-shadow: inset 0 0 12px rgba(250, 204, 21, 0.07) !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group h4 {' +
+            '  margin: 0 0 8px 0 !important;' +
+            '  padding-bottom: 5px !important;' +
+            '  font-size: 12px !important;' +
+            '  font-weight: 800 !important;' +
+            '  letter-spacing: 0.4px !important;' +
+            '  text-align: center !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group.android-menu-q-0 h4 {' +
+            '  color: #6EE7B7 !important;' +
+            '  border-bottom: 1px dashed rgba(52, 211, 153, 0.35) !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group.android-menu-q-1 h4 {' +
+            '  color: #FDE047 !important;' +
+            '  border-bottom: 1px dashed rgba(250, 204, 21, 0.35) !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group button {' +
+            '  margin-bottom: 6px !important;' +
+            '}' +
+            '#menuPanel .android-menu-q-group button:last-child {' +
+            '  margin-bottom: 0 !important;' +
             '}';
           (document.head || document.documentElement).appendChild(st);
         }
@@ -2639,6 +2692,93 @@ class WebViewNativeBridge(
           return SPANISH_MONTHS[m[1].toLowerCase()] || 0;
         }
 
+        function enhanceMenuPanelQuincenaGroups() {
+          var menu = document.getElementById('menuPanel');
+          if (!menu) return;
+          var children = Array.prototype.slice.call(menu.children || []);
+          var hasUngroupedHeading = false;
+          for (var c = 0; c < children.length; c++) {
+            var ch = children[c];
+            if (ch && ch.tagName && ch.tagName.toUpperCase() === 'H4') {
+              hasUngroupedHeading = true;
+              break;
+            }
+          }
+          if (!hasUngroupedHeading) {
+            var strayEdit = menu.querySelectorAll('.android-menu-q-group [data-android-editar="true"]');
+            for (var s = 0; s < strayEdit.length; s++) {
+              if (strayEdit[s].parentElement) strayEdit[s].parentElement.removeChild(strayEdit[s]);
+            }
+            return;
+          }
+
+          var groupIdx = 0;
+          var currentGroup = null;
+          for (var i = 0; i < children.length; i++) {
+            var node = children[i];
+            if (!node) continue;
+            var tag = node.tagName ? node.tagName.toUpperCase() : '';
+            if (node.getAttribute && node.getAttribute('data-android-editar') === 'true') {
+              currentGroup = null;
+              continue;
+            }
+            if (node.classList && node.classList.contains('android-menu-q-group')) {
+              currentGroup = null;
+              groupIdx++;
+              continue;
+            }
+            if (tag === 'H4') {
+              var qTxt = (node.textContent || '').trim();
+              var isSecond = /\b20\b/.test(qTxt) || (groupIdx === 1 && !/\b0?5\b/.test(qTxt));
+              var grp = document.createElement('div');
+              grp.className = 'android-menu-q-group ' + (isSecond ? 'android-menu-q-1' : 'android-menu-q-0');
+              grp.setAttribute('data-android-menu-q', isSecond ? '1' : '0');
+              menu.insertBefore(grp, node);
+              grp.appendChild(node);
+              currentGroup = grp;
+              groupIdx++;
+            } else if (currentGroup && tag === 'BUTTON') {
+              currentGroup.appendChild(node);
+            } else {
+              currentGroup = null;
+            }
+          }
+          var stray = menu.querySelectorAll('.android-menu-q-group [data-android-editar="true"]');
+          for (var k = 0; k < stray.length; k++) {
+            if (stray[k].parentElement) stray[k].parentElement.removeChild(stray[k]);
+          }
+        }
+        window.__enhanceMenuPanelQuincenaGroups = enhanceMenuPanelQuincenaGroups;
+
+        function bindIngresoZeroClear(inp) {
+          if (!inp || inp.getAttribute('data-android-zero-clear') === 'true') return;
+          inp.setAttribute('data-android-zero-clear', 'true');
+          inp.addEventListener('focus', function() {
+            var ph = inp.getAttribute('placeholder');
+            if (ph !== null && ph !== '') {
+              inp.setAttribute('data-android-orig-ph', ph);
+              inp.setAttribute('placeholder', '');
+            }
+            if ((inp.value || '').trim() === '0') {
+              inp.setAttribute('data-android-cleared-zero', '1');
+              inp.value = '';
+            }
+          });
+          inp.addEventListener('blur', function() {
+            var origPh = inp.getAttribute('data-android-orig-ph');
+            if (origPh !== null) {
+              inp.setAttribute('placeholder', origPh);
+              inp.removeAttribute('data-android-orig-ph');
+            }
+            if (inp.getAttribute('data-android-cleared-zero') === '1') {
+              inp.removeAttribute('data-android-cleared-zero');
+              if ((inp.value || '').trim() === '') {
+                inp.value = '0';
+              }
+            }
+          });
+        }
+
         function enhanceIngresoAndMonthBadge() {
           if (!document.body) return;
           ensureAdicionalesStyles();
@@ -2648,6 +2788,7 @@ class WebViewNativeBridge(
             for (var i = 0; i < incInputs.length; i++) {
               var inp = incInputs[i];
               if (!inp || !inp.parentElement) continue;
+              bindIngresoZeroClear(inp);
               if (inp.parentElement.classList && inp.parentElement.classList.contains('fw')) continue;
               var wrap = document.createElement('div');
               wrap.className = 'fw';
@@ -2689,6 +2830,7 @@ class WebViewNativeBridge(
                 badge.style.setProperty('color', palette.fg, 'important');
               }
             }
+            enhanceMenuPanelQuincenaGroups();
           } finally {
             modalRewriteLock = false;
           }

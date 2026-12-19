@@ -4,6 +4,10 @@
 
 ---
 
+## Versión 6.4 (`versionCode = 64`) — 2026-12-19
+- **Cuadros separados por quincena en el menú:** Dentro del menú (`≡`), debajo del botón morado *Editar*, cada quincena ahora queda encerrada en su propio cuadro con borde punteado (verde esmeralda para **Quincena 05** y amarillo para **Quincena 20**) para distinguir claramente a qué quincena pertenecen los botones *Desmarcar todo*, *Eliminar valores* y *Borrar todos los gastos*.
+- **Cero oculto al tocar Ingreso Quincenal:** Al tocar o enfocar el campo *Ingreso Quincenal*, desaparece automáticamente el `0` de ayuda (y si tenía un `0` literal se oculta temporalmente mientras escribes, restaurándose si sales sin escribir nada).
+
 ## Versión 6.3 (`versionCode = 63`) — 2026-12-19
 - **Flechita verde en Ingreso Quincenal:** Se agregó el mismo botón circular verde de confirmación (`.fw .go`) en los campos *Ingreso Quincenal* de Quincena 05 y Quincena 20.
 - **Color único por mes:** La etiqueta del mes junto a cada quincena (`.q-per`) ahora cambia automáticamente de color de fondo según el mes (manteniendo **Diciembre** en amarillo `#E4DB35`, y asignando colores distintos con buen contraste a Enero–Noviembre).
