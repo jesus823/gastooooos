@@ -293,6 +293,7 @@ fun GastosWebAppScreen(
             webViewClient =
               object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                  view?.evaluateJavascript(WebViewNativeBridge.PREHIDE_AUTH_BOX_JS, null)
                   viewModel.onPageStarted()
                   viewModel.updateCanGoBack(view?.canGoBack() == true)
                 }
@@ -341,6 +342,9 @@ fun GastosWebAppScreen(
             webChromeClient =
               object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                  if (newProgress >= 5) {
+                    view?.evaluateJavascript(WebViewNativeBridge.PREHIDE_AUTH_BOX_JS, null)
+                  }
                   if (newProgress >= 50) {
                     view?.evaluateJavascript(WebViewNativeBridge.PRINT_POLYFILL_JS, null)
                   }

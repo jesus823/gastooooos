@@ -23,10 +23,11 @@ class ExampleRobolectricTest {
 
   @Test
   fun `polyfill injects active BuildConfig version badge`() {
-    assertEquals("6.1", BuildConfig.VERSION_NAME)
+    assertEquals("6.2", BuildConfig.VERSION_NAME)
     val js = WebViewNativeBridge.PRINT_POLYFILL_JS
-    assertTrue(js.contains("window.__androidAppVersion = '6.1';"))
+    assertTrue(js.contains("window.__androidAppVersion = '6.2';"))
     assertTrue(js.contains("data-android-app-version"))
     assertTrue(js.contains("goBtn.className = 'go'"))
+    assertTrue(WebViewNativeBridge.PREHIDE_AUTH_BOX_JS.contains("#authBox:not(.in)"))
   }
 }

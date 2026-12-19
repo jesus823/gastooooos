@@ -408,6 +408,46 @@ class WebViewNativeBridge(
       })();
       """
 
+    const val PREHIDE_AUTH_BOX_JS =
+      """
+      (function() {
+        try {
+          var styleId = 'android-prehide-auth';
+          var hasSession = false;
+          if (window.localStorage) {
+            var n = Math.min(window.localStorage.length, 60);
+            for (var i = 0; i < n; i++) {
+              var k = window.localStorage.key(i) || '';
+              if (!/auth-token/i.test(k) && !/^sb-/i.test(k)) continue;
+              var raw = window.localStorage.getItem(k);
+              if (!raw || raw.charAt(0) !== '{' || raw.indexOf('access_token') === -1) continue;
+              var obj = null;
+              try { obj = JSON.parse(raw); } catch (e) { continue; }
+              var sess = (obj && obj.access_token) ? obj : (obj && obj.currentSession && obj.currentSession.access_token ? obj.currentSession : null);
+              if (sess && sess.access_token && sess.user && sess.user.id) {
+                hasSession = true;
+                break;
+              }
+            }
+          }
+          var existing = document.getElementById(styleId);
+          if (hasSession) {
+            if (!existing) {
+              var root = document.head || document.documentElement;
+              if (root) {
+                var st = document.createElement('style');
+                st.id = styleId;
+                st.textContent = '#authBox:not(.in) { display: none !important; }';
+                root.appendChild(st);
+              }
+            }
+          } else if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
+          }
+        } catch (e) {}
+      })();
+      """
+
     val PRINT_POLYFILL_JS: String by lazy {
       val safeVer = BuildConfig.VERSION_NAME.replace("\\", "\\\\").replace("'", "\\'")
       "window.__androidAppVersion = '$safeVer';\n$PRINT_POLYFILL_PART1_JS\n$PRINT_POLYFILL_PART2_JS\n$PRINT_POLYFILL_PART3_JS"
@@ -2537,6 +2577,32 @@ class WebViewNativeBridge(
         }
         window.__injectOrUpdateAppVersionBadge = injectOrUpdateAppVersionBadge;
 
+        function syncAuthBoxVisibility() {
+          try {
+            var styleId = 'android-prehide-auth';
+            var auth = null;
+            if (typeof readSupabaseAuthFromStorage === 'function') {
+              auth = readSupabaseAuthFromStorage();
+            }
+            var hasSavedSession = Boolean(auth && auth.accessToken && auth.userId);
+            var existing = document.getElementById(styleId);
+            if (hasSavedSession) {
+              if (!existing) {
+                var root = document.head || document.documentElement;
+                if (root) {
+                  var st = document.createElement('style');
+                  st.id = styleId;
+                  st.textContent = '#authBox:not(.in) { display: none !important; }';
+                  root.appendChild(st);
+                }
+              }
+            } else if (existing && existing.parentNode) {
+              existing.parentNode.removeChild(existing);
+            }
+          } catch (e) {}
+        }
+        window.__syncAuthBoxVisibility = syncAuthBoxVisibility;
+
         function attachModalObserver() {
           if (window.__androidModalObserverAttached || !window.MutationObserver || !document.body) return;
           window.__androidModalObserverAttached = true;
@@ -2556,6 +2622,7 @@ class WebViewNativeBridge(
               }
             }
             if (!hasExternalMutation) return;
+            syncAuthBoxVisibility();
             patchWebAppHooks();
             injectEditarIntoWebMenu();
             enhanceUncheckedValueContrast();
@@ -3293,6 +3360,7 @@ class WebViewNativeBridge(
         }, true);
 
         window.__attachAndroidModalObserver = attachModalObserver;
+        syncAuthBoxVisibility();
         patchWebAppHooks();
         attachModalObserver();
         injectEditarIntoWebMenu();
@@ -3311,6 +3379,7 @@ class WebViewNativeBridge(
               ae.blur();
             }
           }
+          syncAuthBoxVisibility();
           patchWebAppHooks();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
@@ -3320,18 +3389,23 @@ class WebViewNativeBridge(
           commitPendingGridInputs(false);
         });
         window.addEventListener('focus', function() {
+          syncAuthBoxVisibility();
           patchWebAppHooks();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
         });
         setInterval(function() {
+          syncAuthBoxVisibility();
           patchWebAppHooks();
           injectOrUpdateAppVersionBadge();
           injectOrUpdateLiveDateBadge();
           injectOrUpdateGastosAdicionales(false, false);
         }, 15000);
         setInterval(function() { emitSupabaseSession(false); }, 15000);
+        setTimeout(syncAuthBoxVisibility, 250);
+        setTimeout(syncAuthBoxVisibility, 1000);
+        setTimeout(syncAuthBoxVisibility, 2500);
         setTimeout(patchWebAppHooks, 250);
         setTimeout(patchWebAppHooks, 900);
         setTimeout(patchWebAppHooks, 2200);

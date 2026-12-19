@@ -4,6 +4,9 @@
 
 ---
 
+## Versión 6.2 (`versionCode = 62`) — 2026-12-19
+- **Sin destello del formulario de login:** Si ya existe una sesión guardada de Supabase en el dispositivo, la caja de *Correo*, *Contraseña*, *Entrar* y *Modo local (sin sesión)* se oculta desde el arranque (`#authBox:not(.in)`) para evitar el parpadeo al abrir la app. Si no hay sesión o se cierra sesión, el formulario vuelve a mostrarse automáticamente.
+
 ## Versión 6.1 (`versionCode = 61`) — 2026-12-18
 - **Actualizaciones automáticas con GitHub Releases:** Se agregó la tarjeta *Actualizaciones de la app* en *Editar* (Ajustes) vinculada al repositorio fijo `jesus823/gastooooos`, con botón *Buscar actualización*, progreso con *Cancelar*, aviso de permiso para apps desconocidas, instalación encima sin perder datos y desplegable *Ver origen (solo lectura)* con candado.
 - **Validaciones seguras:** Parser JSON en Kotlin puro (sin `org.json`), solo HTTPS con máximo 5 redirecciones, validación de cabecera ZIP (`PK\x03\x04`) y `packageName` del APK, `FileProvider` limitado a `cache/updates/` y comparación numérica de versiones (`1.2` vs `1.10`).
